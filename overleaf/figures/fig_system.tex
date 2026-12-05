@@ -1,0 +1,48 @@
+% Fig. 1(a): physical system, threat model and trust boundary
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, line cap=round,
+  box/.style={draw, rounded corners=3pt, align=center, inner sep=2.5pt, line width=0.7pt},
+  pw/.style={line width=1.7pt, cPower},
+  lbl/.style={font=\tiny, inner sep=1pt, align=center},
+]
+% ---------- trust regions
+\fill[cDoS!7, rounded corners=7pt] (2.35,1.75) rectangle (5.8,5.0);
+\draw[cDoS, dashed, line width=0.9pt, rounded corners=7pt] (2.35,1.75) rectangle (5.8,5.0);
+\node[cDoS!85!black, font=\scriptsize\bfseries, anchor=south] at (4.08,5.0) {EVSE software: may be compromised};
+\fill[cBenign!10, rounded corners=7pt] (-0.15,-0.05) rectangle (5.8,1.3);
+\draw[cBenign!80!black, dashed, line width=0.9pt, rounded corners=7pt] (-0.15,-0.05) rectangle (5.8,1.3);
+\node[cBenign!65!black, font=\scriptsize\bfseries, anchor=north] at (3.0,-0.07) {out-of-band monitor: trusted, cannot be silenced by the charger};
+
+% ---------- supply side
+\node[box, fill=cPower!15, draw=cPower!80!black, minimum width=1.85cm] (grid) at (0.85,4.35) {\textbf{Grid}\\ AC mains};
+\node[box, fill=cPower!15, draw=cPower!80!black, minimum width=1.85cm] (psu) at (0.85,3.05) {\textbf{5\,V supply}};
+\node[box, fill=cBenign!25, draw=cBenign!75!black, minimum width=1.85cm, line width=0.9pt] (wm) at (0.85,0.62) {\textbf{Wattmeter}\\ INA219, 1\,Hz};
+
+% ---------- charger
+\node[box, fill=white, draw=cHost!85!black, minimum width=2.75cm, line width=0.9pt] (rpi) at (4.25,3.85) {\textbf{Raspberry Pi 4}\\ OCPP client, firmware};
+\node[box, fill=white, draw=cHost!85!black, minimum width=2.75cm] (ctl) at (4.25,2.45) {\textbf{Charge controller}\\ EVSE-B};
+\draw[line width=0.8pt, black!55] (rpi) -- (ctl) node[midway, right, lbl, black!65] {control};
+
+% ---------- monitor
+\node[box, fill=cBenign!38, draw=cBenign!70!black, minimum width=2.75cm, line width=1pt] (mon) at (4.25,0.62) {\textbf{Power Sentinel}\\ detect + attribute + explain};
+
+% ---------- outside world
+\node[box, fill=cNet!15, draw=cNet!80!black, minimum width=1.95cm] (csms) at (8.85,4.45) {\textbf{CSMS}\\ operator back-end};
+\node[box, fill=cDoS!20, draw=cDoS!85!black, minimum width=1.95cm, line width=1pt] (att) at (8.85,3.42) {\textbf{Attacker}\\ LAN / Internet};
+\node[box, fill=cNet!10, draw=cNet!80!black, minimum width=1.95cm] (ev) at (8.85,2.1) {\textbf{EV}\\ battery};
+\node[box, fill=cRecon!15, draw=cRecon!80!black, minimum width=1.95cm] (soc) at (8.85,0.62) {\textbf{Operator / SOC}\\ alarm, group, SHAP};
+
+% ---------- power path (series wattmeter)
+\draw[pw, ->] (grid) -- (psu);
+\draw[pw, ->] (psu) -- (wm) node[midway, right, lbl, cPower!70!black] {supply};
+\draw[pw, ->] (wm.north east) ++(-0.25,0) |- (ctl.west);
+\draw[pw, ->] (ctl.east) -- ++(0.5,0) |- (ev.west) node[pos=0.75, above, lbl, cPower!70!black] {charging};
+
+% ---------- data and attack paths
+\draw[<->, line width=0.9pt, cNet] (rpi.east |- 0,4.02) -- (7.45,4.02) |- (csms.west);
+\node[lbl, cNet!85!black, anchor=south] at (6.7,4.04) {OCPP 1.6};
+\draw[->, line width=1pt, cDoS] (att.west |- 0,3.66) -- (rpi.east |- 0,3.66) node[pos=0.5, below, lbl, cDoS!90!black] {network: floods, scans};
+\draw[->, line width=1pt, cHost!90!black, dashed] (att.west |- 0,3.28) -- (5.25,3.28) -- (5.25,3.55);
+\node[lbl, cHost!80!black, anchor=north] at (6.85,3.24) {host:\\ backdoor, miner};
+\draw[->, line width=1.1pt, cBenign!70!black] (wm.east) -- (mon.west) node[midway, below, lbl, cBenign!60!black] {4 channels};
+\draw[->, line width=1.1pt, cRecon!85!black] (mon.east) -- (soc.west) node[midway, above, lbl, cRecon!85!black] {alarm + why};
+\end{tikzpicture}

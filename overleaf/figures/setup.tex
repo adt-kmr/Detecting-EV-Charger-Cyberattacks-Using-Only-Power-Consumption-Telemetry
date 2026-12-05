@@ -1,0 +1,43 @@
+% Shared TikZ / pgfplots setup and the paper-wide colour scheme.
+% Every figure is drawn natively from the measured numbers in data/*.dat.
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, calc, shapes.geometric, patterns}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepgfplotslibrary{groupplots, fillbetween}
+
+% ---- one colour per attack group / attack type, used consistently in every figure
+\definecolor{cBenign}{HTML}{12A36B}   % benign / none  (emerald)
+\definecolor{cDoS}{HTML}{E63946}      % DoS group      (coral red)
+\definecolor{cRecon}{HTML}{7B3FE4}    % recon group    (violet)
+\definecolor{cHost}{HTML}{F4A100}     % host-attack    (amber)
+\definecolor{cSyn}{HTML}{E63946}      % syn-flood
+\definecolor{cTcp}{HTML}{FF7A2F}      % tcp-flood
+\definecolor{cScan}{HTML}{7B3FE4}     % vuln-scan
+\definecolor{cStealth}{HTML}{3D7BF7}  % syn-stealth
+\definecolor{cBackdoor}{HTML}{F4A100} % Backdoor
+\definecolor{cCrypto}{HTML}{D6247A}   % cryptojacking
+% ---- method / role colours
+\definecolor{cOurs}{HTML}{2459E0}     % our pipeline
+\definecolor{cRaw}{HTML}{17B5A6}      % our classifiers on raw signals
+\definecolor{cEVD}{HTML}{9AA6B8}      % EVDetect
+\definecolor{cTrain}{HTML}{2F6BFF}
+\definecolor{cTest}{HTML}{FF8A1F}
+\definecolor{cPurge}{HTML}{D5DCE6}
+\definecolor{cPower}{HTML}{0EA5C6}    % supply / power path
+\definecolor{cNet}{HTML}{3D7BF7}      % network / data path
+
+\pgfplotsset{
+  paper/.style={
+    width=4.6cm, height=3.4cm, scale only axis=false,
+    tick label style={font=\tiny}, label style={font=\scriptsize},
+    title style={font=\scriptsize\bfseries, yshift=-1.2ex},
+    legend style={font=\tiny, draw=none, fill=white, fill opacity=0.85, text opacity=1, inner sep=1pt,
+                  row sep=-2pt, cells={anchor=west}},
+    axis background/.style={fill=cNet!4},
+    grid=major, grid style={white, line width=0.8pt},
+    axis line style={black!45}, major tick length=2pt, tick style={black!45},
+    every axis plot/.append style={line join=round},
+    legend image post style={scale=0.7},
+  },
+}

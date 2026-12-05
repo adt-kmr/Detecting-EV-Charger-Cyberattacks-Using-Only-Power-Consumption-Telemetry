@@ -1,0 +1,7 @@
+i attack med lo hi detected pre_alarm
+0 syn-flood 0 0 0 1 0.3
+1 tcp-flood 3 3 5 1 0.33333
+2 vuln-scan 5 4 2 1 0.3
+3 syn-stealth 3.5 2.5 2.5 1 0.28333
+4 Backdoor 1 1 1 1 0.375
+5 cryptojacking 0 0 0 1 0.26667

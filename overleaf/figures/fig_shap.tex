@@ -1,0 +1,49 @@
+% Fig.: TreeSHAP of the XGBoost member on 2,000 held-out samples (data/shap_*.dat).
+% (a) global importance, (b,c) dependence plots coloured by true attack group, (d) one alarm explained.
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=4 by 1, horizontal sep=1.25cm}, paper, height=3.9cm]
+% (a) global
+\nextgroupplot[title={(a) global importance}, width=4.0cm, xbar, bar width=4.4pt, xmin=0, xmax=1.85,
+  ytick={0,...,9}, ymin=-0.6, ymax=9.6, xlabel={mean $|$SHAP$|$ (log-odds)}, ymajorgrids=false,
+  yticklabels={current, power mean, current std, power std, current mean, shunt, shunt std, shunt mean, IF score, bus V mean},
+  yticklabel style={font=\tiny}, nodes near coords, nodes near coords style={font=\tiny, /pgf/number format/fixed, /pgf/number format/precision=2}]
+\addplot[fill=cHost, draw=cHost!70!black] table[x=imp, y=rank] {data/shap_global.dat};
+% (b) dependence on bus-voltage mean
+\nextgroupplot[title={(b) dependence: $\bar V_{\text{bus}}$}, width=4.6cm, xlabel={20-s mean bus voltage (V)}, ylabel={SHAP (log-odds)},
+  xmin=5.14, xmax=5.21, xtick={5.15,5.17,5.19,5.21}, xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  scaled x ticks=false, legend columns=2, legend pos=south west, legend style={font=\tiny},
+  every axis plot/.append style={only marks, mark size=0.9pt, fill opacity=0.65, draw opacity=0}]
+\addplot[cDoS, mark=*] table[x=x, y=s] {data/shap_dep_DoS.dat};
+\addplot[cHost, mark=*] table[x=x, y=s] {data/shap_dep_host-attack.dat};
+\addplot[cBenign, mark=*] table[x=x, y=s] {data/shap_dep_none.dat};
+\addplot[cRecon, mark=*] table[x=x, y=s] {data/shap_dep_recon.dat};
+\legend{DoS, host, none, recon}
+% (c) dependence on IF score
+\nextgroupplot[title={(c) dependence: IF score}, width=4.6cm, xlabel={Isolation Forest score}, ylabel={SHAP (log-odds)},
+  every axis plot/.append style={only marks, mark size=0.9pt, fill opacity=0.65, draw opacity=0}]
+\addplot[cDoS, mark=*] table[x=x2, y=s2] {data/shap_dep_DoS.dat};
+\addplot[cHost, mark=*] table[x=x2, y=s2] {data/shap_dep_host-attack.dat};
+\addplot[cBenign, mark=*] table[x=x2, y=s2] {data/shap_dep_none.dat};
+\addplot[cRecon, mark=*] table[x=x2, y=s2] {data/shap_dep_recon.dat};
+% (d) local waterfall: one quiet tcp-flood second that raised an alarm
+\nextgroupplot[title={(d) one tcp-flood alarm}, width=4.0cm, xmin=-0.3, xmax=7.8, ymin=-0.6, ymax=7.6,
+  ytick={0,...,7}, yticklabels={other 19, shunt, current std, bus V mean, power std, shunt std, IF score, base value},
+  yticklabel style={font=\tiny}, xlabel={log-odds of attack}, ymajorgrids=false]
+\pgfplotstableread{data/shap_local.dat}\shaploc
+\pgfplotstablegetrowsof{\shaploc}
+\pgfmathtruncatemacro{\nrows}{\pgfplotsretval-1}
+\foreach \r in {0,...,\nrows} {
+  \pgfplotstablegetelem{\r}{i}\of\shaploc \let\yi\pgfplotsretval
+  \pgfplotstablegetelem{\r}{start}\of\shaploc \let\xa\pgfplotsretval
+  \pgfplotstablegetelem{\r}{end}\of\shaploc \let\xb\pgfplotsretval
+  \pgfplotstablegetelem{\r}{val}\of\shaploc \let\vv\pgfplotsretval
+  \ifdim\vv pt<0pt \def\wc{cBenign}\else\def\wc{cDoS}\fi
+  \ifnum\yi=7 \def\wc{black!35}\fi
+  \edef\temp{\noexpand\fill[\wc] (axis cs:\xa,\yi-0.32) rectangle (axis cs:\xb,\yi+0.32);}\temp
+}
+\draw[black!60, dashed] (axis cs:7.1037,-0.6) -- (axis cs:7.1037,7.6);
+\node[font=\tiny, anchor=south west, align=left, inner sep=1pt] at (axis cs:-0.1,-0.45) {$f(x)=7.10$\\ $P=0.999$};
+\node[font=\tiny, anchor=west, inner sep=1pt] at (axis cs:5.3,7.05) {\textcolor{cDoS}{$\blacksquare$} attack};
+\node[font=\tiny, anchor=west, inner sep=1pt] at (axis cs:5.3,6.4) {\textcolor{cBenign}{$\blacksquare$} benign};
+\end{groupplot}
+\end{tikzpicture}

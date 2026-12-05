@@ -1,0 +1,5 @@
+i attack q05 q25 q50 q75 q95
+0 none 430 435 447 508 582
+1 tcp-flood 462 464 468 487 608
+2 vuln-scan 462 465 468 489 612
+3 syn-stealth 462 465 469 490 615

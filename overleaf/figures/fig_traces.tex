@@ -1,0 +1,38 @@
+% Fig. 2: real 150-s traces from the dataset (idle state), one column per condition.
+% Top: supply current with its 20-s rolling mean (black) and +-1 sigma band; bottom: bus voltage.
+\newcommand{\curpanel}[3]{%
+  \nextgroupplot[title={\textcolor{#2}{#3}}, ymin=380, ymax=1180]
+  \addplot[name path=hi, draw=none, forget plot] table[x=t, y=cur_hi] {data/trace_#1.dat};
+  \addplot[name path=lo, draw=none, forget plot] table[x=t, y=cur_lo] {data/trace_#1.dat};
+  \addplot[#2, fill opacity=0.28, forget plot] fill between[of=hi and lo];
+  \addplot[#2, line width=0.45pt] table[x=t, y=current_mA] {data/trace_#1.dat};
+  \addplot[black, line width=0.9pt] table[x=t, y=current_mA_m] {data/trace_#1.dat};}
+\newcommand{\buspanel}[2]{%
+  \nextgroupplot[ymin=5.145, ymax=5.21, ytick={5.15,5.17,5.19,5.21}, yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2}]
+  \addplot[#2, line width=0.45pt] table[x=t, y=bus_voltage_V] {data/trace_#1.dat};
+  \addplot[black, line width=0.9pt] table[x=t, y=bus_voltage_V_m] {data/trace_#1.dat};}
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=6 by 2, horizontal sep=0.16cm, vertical sep=0.22cm,
+               xticklabels at=edge bottom, yticklabels at=edge left},
+  paper, width=3.62cm, height=2.7cm, xmin=0, xmax=150, xtick={0,50,100},
+  ytick pos=left, xtick pos=bottom,
+  every axis title/.append style={yshift=0.6ex},
+]
+\curpanel{none}{cBenign}{benign idle}
+\curpanel{syn-flood}{cSyn}{syn-flood (DoS)}
+\curpanel{tcp-flood}{cTcp}{tcp-flood (DoS)}
+\curpanel{vuln-scan}{cScan}{vuln-scan (recon)}
+\curpanel{Backdoor}{cBackdoor}{backdoor (host)}
+\curpanel{cryptojacking}{cCrypto}{cryptojacking (host)}
+\buspanel{none}{cBenign}
+\buspanel{syn-flood}{cSyn}
+\buspanel{tcp-flood}{cTcp}
+\buspanel{vuln-scan}{cScan}
+\buspanel{Backdoor}{cBackdoor}
+\buspanel{cryptojacking}{cCrypto}
+\end{groupplot}
+\node[rotate=90, font=\scriptsize, anchor=south] at ([xshift=-0.78cm]group c1r1.west) {$I$ (mA)};
+\node[rotate=90, font=\scriptsize, anchor=south] at ([xshift=-0.78cm]group c1r2.west) {$V_{\text{bus}}$ (V)};
+\node[font=\scriptsize, anchor=north] at ([yshift=-0.42cm]$(group c3r2.south)!0.5!(group c4r2.south)$) {time (s)};
+\end{tikzpicture}

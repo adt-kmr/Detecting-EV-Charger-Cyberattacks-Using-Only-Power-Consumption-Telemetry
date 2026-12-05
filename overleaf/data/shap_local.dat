@@ -1,0 +1,9 @@
+i feature val start end
+7 base 2.0407 0 2.0407
+6 unsupervised_anomaly_score 1.7648 2.0407 3.8055
+5 shunt_voltage_std 0.96645 3.8055 4.772
+4 power_mW_std 0.8941 4.772 5.6661
+3 bus_voltage_V_mean -0.59689 5.6661 5.0692
+2 current_mA_std 0.52221 5.0692 5.5914
+1 shunt_voltage 0.47055 5.5914 6.0619
+0 other 1.0418 6.0619 7.1037

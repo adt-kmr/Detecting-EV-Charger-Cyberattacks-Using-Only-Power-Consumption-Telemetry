@@ -1,0 +1,46 @@
+% Fig.: sensitivity and robustness (data/window.dat, blocklen.dat, rob_*.dat).
+% Blue = balanced accuracy, violet = 4-group macro-F1, red = false-alarm rate on benign seconds.
+\pgfplotsset{robust/.style={paper, width=5.15cm, height=3.0cm, ymin=0, ymax=1.02,
+  ytick={0,0.25,0.5,0.75,1}, yticklabels={0,.25,.5,.75,1},
+  every axis plot/.append style={line width=0.95pt, mark size=1.4pt}}}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 2, horizontal sep=0.42cm, vertical sep=1.4cm, yticklabels at=edge left}, robust]
+% (a) window length
+\nextgroupplot[title={(a) window length $W$}, xmode=log, log basis x=2, xtick={5,10,20,40,60,120}, xticklabels={5,10,20,40,60,120},
+  xlabel={samples ($\approx$\,s)}, legend to name=robleg, legend columns=4,
+  legend style={font=\tiny, /tikz/every even column/.append style={column sep=5pt}}]
+\addplot[cOurs, mark=*] table[x=W, y=ba_block] {data/window.dat};
+\addplot[cRecon, mark=diamond*] table[x=W, y=macro_f1_block] {data/window.dat};
+\addplot[cDoS, mark=triangle*, densely dashed] table[x=W, y=far_block] {data/window.dat};
+\addplot[cOurs!55, mark=o, dotted] table[x=W, y=ba_purged] {data/window.dat};
+\legend{balanced accuracy, macro-F1 (4 groups), false-alarm rate, balanced acc.\ (purged split)}
+\draw[cHost, line width=4pt, opacity=0.25] (axis cs:20,0) -- (axis cs:20,1.02);
+% (b) block length
+\nextgroupplot[title={(b) test-block length (purged)}, xmode=log, xtick={1,2,5,10,30,60}, xticklabels={1,2,5,10,30,60}, xlabel={minutes}]
+\addplot[cOurs, mark=*] table[x=L, y=ba] {data/blocklen.dat};
+\addplot[cRecon, mark=diamond*] table[x=L, y=macro_f1] {data/blocklen.dat};
+\addplot[cDoS, mark=triangle*, densely dashed] table[x=L, y=far] {data/blocklen.dat};
+% (c) sampling rate
+\nextgroupplot[title={(c) sampling rate (retrained)}, xmode=log, log basis x=2, xtick={1,2,4,8}, xticklabels={1,{1/2},{1/4},{1/8}},
+  xlabel={Hz}, x dir=normal]
+\addplot[cOurs, mark=*] table[x=x, y=ba] {data/rob_decimate.dat};
+\addplot[cRecon, mark=diamond*] table[x=x, y=macro_f1] {data/rob_decimate.dat};
+\addplot[cDoS, mark=triangle*, densely dashed] table[x=x, y=far] {data/rob_decimate.dat};
+% (d) noise
+\nextgroupplot[title={(d) additive sensor noise}, xlabel={noise $\sigma$ (\% of channel s.d.)}, xmin=-1, xmax=21]
+\addplot[cOurs, mark=*] table[x=x, y=ba] {data/rob_noise.dat};
+\addplot[cRecon, mark=diamond*] table[x=x, y=macro_f1] {data/rob_noise.dat};
+\addplot[cDoS, mark=triangle*, densely dashed] table[x=x, y=far] {data/rob_noise.dat};
+% (e) gain drift
+\nextgroupplot[title={(e) calibration gain drift}, xlabel={gain error (\%)}, xmin=-2.2, xmax=2.2]
+\addplot[cOurs, mark=*] table[x=x, y=ba] {data/rob_drift.dat};
+\addplot[cRecon, mark=diamond*] table[x=x, y=macro_f1] {data/rob_drift.dat};
+\addplot[cDoS, mark=triangle*, densely dashed] table[x=x, y=far] {data/rob_drift.dat};
+% (f) missing readings
+\nextgroupplot[title={(f) dropped readings}, xlabel={samples lost (\%)}, xmin=-2, xmax=52]
+\addplot[cOurs, mark=*] table[x=x, y=ba] {data/rob_missing.dat};
+\addplot[cRecon, mark=diamond*] table[x=x, y=macro_f1] {data/rob_missing.dat};
+\addplot[cDoS, mark=triangle*, densely dashed] table[x=x, y=far] {data/rob_missing.dat};
+\end{groupplot}
+\node[anchor=north] at ([yshift=-0.62cm]group c2r2.south) {\pgfplotslegendfromname{robleg}};
+\end{tikzpicture}

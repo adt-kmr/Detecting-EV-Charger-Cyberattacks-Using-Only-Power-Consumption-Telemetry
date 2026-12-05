@@ -1,0 +1,21 @@
+% Fig. 3(c): leakage inflation grows with model capacity (data/capacity.dat).
+% Rows 0-3: notebook baseline features (window mean/std/min/max); rows 4-7: our transient descriptors.
+\begin{tikzpicture}
+\begin{axis}[paper, width=5.0cm, height=4.6cm, xmin=-0.3, xmax=3.3, ymin=0.92, ymax=1.0,
+  xtick={0,1,2,3}, xticklabels={{3/100},{5/100},{6/300},{10/500}},
+  xlabel={XGBoost depth / trees}, ylabel={balanced accuracy},
+  ytick={0.92,0.94,0.96,0.98,1.0}, yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  legend columns=2, legend style={at={(0.5,1.03)}, anchor=south, font=\tiny, /tikz/every even column/.append style={column sep=3pt}},
+  every axis plot/.append style={line width=0.9pt, mark size=1.5pt},
+]
+\addplot[cTest, mark=square*] table[x expr=\coordindex, y=random, skip coords between index={4}{8}] {data/capacity.dat};
+\addplot[cTrain, mark=square*] table[x expr=\coordindex, y=block, skip coords between index={4}{8}] {data/capacity.dat};
+\addplot[cBenign, mark=square*] table[x expr=\coordindex, y=purged, skip coords between index={4}{8}] {data/capacity.dat};
+\addplot[cTest, mark=*, dashed, mark options={solid}, forget plot] table[x expr=\coordindex-4, y=random, skip coords between index={0}{4}] {data/capacity.dat};
+\addplot[cTrain, mark=*, dashed, mark options={solid}, forget plot] table[x expr=\coordindex-4, y=block, skip coords between index={0}{4}] {data/capacity.dat};
+\addplot[cBenign, mark=*, dashed, mark options={solid}, forget plot] table[x expr=\coordindex-4, y=purged, skip coords between index={0}{4}] {data/capacity.dat};
+\addlegendimage{black, mark=square*, line width=0.9pt}
+\addlegendimage{black, mark=*, dashed, mark options={solid}, line width=0.9pt}
+\legend{random rows, 1-min blocks, purged blocks, , {mean/std/min/max}, our descriptors}
+\end{axis}
+\end{tikzpicture}

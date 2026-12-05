@@ -1,0 +1,48 @@
+% Fig. 3(a,b): evaluation protocols (schematic, 1 cell = a few samples) and the
+% balanced accuracy / 4-group macro-F1 each protocol gives for the same pipeline.
+\begin{tikzpicture}[font=\scriptsize]
+\def\cw{0.165}  % cell width
+\def\ch{0.30}   % cell height
+\tikzset{tr/.style={fill=cTrain}, te/.style={fill=cTest}, pg/.style={fill=cPurge}}
+% row: y, label, list of 40 cell styles
+\newcommand{\protrow}[3]{%
+  \node[anchor=east, align=right, font=\scriptsize] at (-0.1,#1+0.5*\ch) {#2};
+  \foreach \s [count=\k from 0] in {#3} \fill[\s] (\k*\cw,#1) rectangle ++(0.88*\cw,\ch);}
+\protrow{5.0}{\textbf{Random rows}}{tr,tr,tr,te,tr,tr,tr,tr,te,tr,tr,te,tr,tr,tr,tr,tr,te,tr,tr,tr,tr,te,tr,tr,tr,te,tr,tr,tr,tr,te,tr,tr,tr,te,tr,tr,tr,tr}
+\protrow{4.25}{\textbf{1-min blocks} (adopted)}{tr,tr,tr,tr,tr,tr,tr,tr,te,te,te,te,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,te,te,te,te,tr,tr,tr,tr,tr,tr,tr,tr}
+\protrow{3.5}{\textbf{Purged blocks}}{tr,tr,tr,tr,tr,tr,tr,pg,te,te,te,te,pg,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,pg,te,te,te,te,pg,tr,tr,tr,tr,tr,tr,tr}
+\protrow{2.75}{\textbf{Within-session fwd.}}{tr,tr,tr,tr,tr,tr,tr,pg,te,te,tr,tr,tr,tr,pg,te,tr,tr,tr,tr,tr,pg,te,te,tr,tr,tr,tr,tr,pg,te,tr,tr,tr,tr,tr,tr,pg,te,te}
+\protrow{2.0}{\textbf{Leave-one-session-out}}{tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,pg,te,te,te,te,te,te,te,te,pg,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr}
+\protrow{1.25}{\textbf{Chronological 80/20}}{tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,tr,te,te,te,te,te,te,te,te}
+% session boundaries (rows 4 and 5)
+\foreach \b in {10,16,24,31} {
+  \draw[white, line width=1.6pt] (\b*\cw-0.06*\cw,2.0) -- ++(0,\ch);
+  \draw[white, line width=1.6pt] (\b*\cw-0.06*\cw,2.75) -- ++(0,\ch);
+  \draw[black!55, line width=0.5pt] (\b*\cw-0.06*\cw,1.95) -- ++(0,0.4);
+  \draw[black!55, line width=0.5pt] (\b*\cw-0.06*\cw,2.7) -- ++(0,0.4);}
+\node[font=\tiny, black!60, anchor=north] at (20*\cw,1.2) {time $\rightarrow$ \quad (grey ticks: recording sessions)};
+% legend
+\foreach \s/\t [count=\i from 0] in {tr/train, te/test, pg/purged gap ($\ge W$)}
+  \fill[\s] (\i*1.25,5.55) rectangle ++(0.22,0.2) node[right, font=\tiny, black, yshift=-0.1cm] {\t};
+
+% ---------- bars: BA and macro-F1 per protocol, aligned with the rows
+\def\bx{7.15} \def\bs{2.55}
+\draw[black!35] (\bx,1.1) -- (\bx,5.45);
+\foreach \v in {0,0.5,1} {
+  \draw[black!35] (\bx+\v*\bs,1.1) -- ++(0,-0.07) node[below, font=\tiny, black!60] {\v};
+  \draw[black!12] (\bx+\v*\bs,1.1) -- (\bx+\v*\bs,5.45);}
+\newcommand{\pbar}[4]{% y, BA, macroF1, note
+  \ifx&#2&\else\fill[cOurs, rounded corners=0.6pt] (\bx,#1+0.16) rectangle ++(#2*\bs,0.13);
+    \node[anchor=west, font=\tiny, cOurs!80!black, inner sep=1pt] at (\bx+#2*\bs,#1+0.225) {#2};\fi
+  \ifx&#3&\else\fill[cRecon, rounded corners=0.6pt] (\bx,#1+0.01) rectangle ++(#3*\bs,0.13);
+    \node[anchor=west, font=\tiny, cRecon!80!black, inner sep=1pt] at (\bx+#3*\bs,#1+0.075) {#3};\fi
+  \node[anchor=west, font=\tiny, black!70] at (\bx+0.02,#1+0.15) {#4};}
+\pbar{5.0}{0.944}{0.808}{}
+\pbar{4.25}{0.952}{0.815}{}
+\pbar{3.5}{0.947}{0.814}{}
+\pbar{2.75}{0.948}{0.791}{}
+\pbar{2.0}{}{}{per session: see Fig.~\ref{fig:loso}}
+\pbar{1.25}{0.656}{0.154}{}
+\node[font=\tiny, anchor=south] at (\bx+0.5*\bs,5.5) {\textcolor{cOurs}{\rule{5pt}{4pt}~bal.\ acc.}\quad\textcolor{cRecon}{\rule{5pt}{4pt}~4-group macro-F1}};
+\node[font=\tiny, cOurs!80!black] at (\bx+0.656*\bs+0.42,1.25+0.225) {$^\ast$};
+\end{tikzpicture}

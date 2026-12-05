@@ -1,0 +1,11 @@
+session attack state n alarm_rate mean_p
+0 syn-stealth idle 7053 0.99986 0.98372
+1 vuln-scan idle 26246 0.99619 0.96865
+2 tcp-flood idle 21367 0.99995 0.98309
+3 syn-flood idle 13517 0.99889 0.97274
+4 none idle 7416 1 0.9991
+5 cryptojacking idle 3122 1 0.9975
+6 none charging 6947 1 0.99552
+7 cryptojacking charging 8474 1 0.99724
+8 Backdoor idle 6965 0.72764 0.69749
+9 Backdoor charging 14172 0.61883 0.60138

@@ -1,0 +1,7 @@
+features n_features split ba far macro_f1
+ours 25 block 0.95174 0.091682 0.81529
+ours 25 purged 0.9467 0.10176 0.81404
+ours+ext 33 block 0.98489 0.028355 0.83754
+ours+ext 33 purged 0.98335 0.031191 0.83786
+nb01 21 block 0.9834 0.031191 0.83505
+nb01 21 purged 0.98372 0.030246 0.83289

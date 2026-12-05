@@ -1,0 +1,41 @@
+% Fig.: operational view on the held-out block split.
+% (a) ROC, (b) precision-recall of the minority benign class, (c) false-alarm rate vs attack recall
+% when P(attack) is averaged over the last n seconds, (d) detection delay after a spliced attack onset.
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=4 by 1, horizontal sep=1.05cm}, paper, width=4.6cm, height=3.75cm,
+  every axis plot/.append style={line width=1pt}]
+% (a) ROC
+\nextgroupplot[title={(a) ROC, attack = positive}, xlabel={false-alarm rate}, ylabel={attack recall},
+  xmin=0, xmax=0.6, ymin=0.6, ymax=1.005, legend pos=south east]
+\addplot[cOurs] table[x=fpr, y=tpr] {data/roc_full.dat};
+\addplot[cRaw, densely dashed] table[x=fpr, y=tpr] {data/roc_raw.dat};
+\addplot[only marks, mark=*, mark size=1.8pt, cDoS] coordinates {(0.0917,0.9952)};
+\legend{full (AUC .997), raw signals (.968), $P\ge0.5$}
+% (b) PR benign
+\nextgroupplot[title={(b) PR, benign = positive}, xlabel={benign recall}, ylabel={benign precision},
+  xmin=0, xmax=1.0, ymin=0.4, ymax=1.01, legend pos=south west]
+\addplot[cBenign] table[x=recall, y=precision] {data/pr_full.dat};
+\addplot[cRaw, densely dashed] table[x=recall, y=precision] {data/pr_raw.dat};
+\legend{full (AP .985), raw signals (.864)}
+% (c) persistence
+\nextgroupplot[title={(c) alarm persistence}, xlabel={false-alarm rate}, ylabel={attack recall},
+  xmin=0, xmax=0.25, ymin=0.96, ymax=1.001, legend pos=south east, scaled x ticks=false,
+  xticklabel style={/pgf/number format/fixed}, yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2}]
+\addplot[cOurs!45] table[x=far, y=recall] {data/far_recall_n1.dat};
+\addplot[cOurs!70] table[x=far, y=recall] {data/far_recall_n3.dat};
+\addplot[cRecon] table[x=far, y=recall] {data/far_recall_n5.dat};
+\addplot[cCrypto] table[x=far, y=recall] {data/far_recall_n10.dat};
+\addplot[only marks, mark=*, mark size=1.5pt, cDoS, forget plot] coordinates {(0.0917,0.9952) (0.0643,0.9982)};
+\legend{$n{=}1$ s, $n{=}3$, $n{=}5$, $n{=}10$}
+% (d) detection delay
+\nextgroupplot[title={(d) detection delay}, ylabel={seconds after onset}, ybar=1pt, bar width=4.5pt,
+  ymin=0, ymax=17, xtick={0,...,5}, enlarge x limits=0.12, xmajorgrids=false,
+  xticklabels={\textcolor{cSyn}{syn-fl.}, \textcolor{cTcp}{tcp-fl.}, \textcolor{cScan}{scan}, \textcolor{cStealth}{stealth}, \textcolor{cBackdoor!90!black}{backd.}, \textcolor{cCrypto}{crypto}},
+  xticklabel style={rotate=35, anchor=north east, font=\tiny\bfseries, inner sep=1pt}, legend pos=north west, legend columns=2]
+\addplot[fill=cOurs!55, draw=cOurs, error bars/.cd, y dir=both, y explicit, error bar style={black!70, line width=0.4pt}]
+  table[x=i, y=med, y error plus=hi, y error minus=lo] {data/delay_n1.dat};
+\addplot[fill=cRecon, draw=cRecon!70!black, error bars/.cd, y dir=both, y explicit, error bar style={black!70, line width=0.4pt}]
+  table[x=i, y=med, y error plus=hi, y error minus=lo] {data/delay_n5.dat};
+\legend{$n{=}1$, $n{=}5$}
+\end{groupplot}
+\end{tikzpicture}

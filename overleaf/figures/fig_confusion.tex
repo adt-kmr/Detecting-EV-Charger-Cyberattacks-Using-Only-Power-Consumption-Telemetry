@@ -1,0 +1,41 @@
+% Fig.: row-normalised confusion matrices on the 23,013 held-out samples (1-min block split).
+% Counts from scripts/paper_numbers_v2.json; each row is tinted with the colour of its true class.
+\begin{tikzpicture}[font=\scriptsize]
+\def\cs{0.66}
+% \cmrow{matrix x0}{row index}{row colour}{n1,n2,...}
+\newcommand{\cmrow}[4]{%
+  \pgfkeys{/pgf/fpu=true, /pgf/fpu/output format=fixed}% counts exceed pgfmath's 16383 limit
+  \pgfmathsetmacro{\rowsum}{0}
+  \foreach \n in {#4} {\pgfmathparse{\rowsum+\n}\xdef\rowsum{\pgfmathresult}}
+  \foreach \n [count=\j from 0] in {#4} {
+    \pgfkeys{/pgf/fpu=true, /pgf/fpu/output format=fixed}
+    \pgfmathsetmacro{\pct}{100*\n/\rowsum}
+    \pgfmathsetmacro{\shade}{min(100,max(4,\pct))}
+    \pgfmathsetmacro{\pctr}{round(\pct)}
+    \pgfkeys{/pgf/fpu=false}
+    \fill[#3!\shade!white, draw=white, line width=0.8pt] (#1+\j*\cs,-#2*\cs) rectangle ++(\cs,-\cs);
+    \ifdim\pct pt>55pt \def\tc{white}\else\def\tc{black}\fi
+    \node[text=\tc, font=\tiny\bfseries] at (#1+\j*\cs+0.5*\cs,-#2*\cs-0.5*\cs)
+      {\pgfmathprintnumber[fixed, precision=0]{\pctr}\%};}
+  \pgfkeys{/pgf/fpu=false}}
+% ---- binary
+\cmrow{0}{0}{cDoS}{19743,96}
+\cmrow{0}{1}{cBenign}{291,2883}
+\foreach \l [count=\i from 0] in {attack, benign} {
+  \node[anchor=east, font=\tiny] at (-0.05,-\i*\cs-0.5*\cs) {\l};
+  \node[anchor=north east, rotate=35, font=\tiny] at (\i*\cs+0.6*\cs,-2*\cs-0.03) {\l};}
+\node[font=\scriptsize\bfseries, anchor=south west] at (-0.9,0.02) {(a) binary};
+\node[font=\tiny, black!60] at (\cs,-3.5*\cs) {predicted};
+% ---- attack group
+\def\gx{2.75}
+\cmrow{\gx}{0}{cDoS}{3066,230,0,2789}
+\cmrow{\gx}{1}{cHost}{144,6396,117,63}
+\cmrow{\gx}{2}{cBenign}{24,158,2874,118}
+\cmrow{\gx}{3}{cRecon}{671,57,7,6299}
+\foreach \l [count=\i from 0] in {DoS, host, none, recon} {
+  \node[anchor=east, font=\tiny] at (\gx-0.05,-\i*\cs-0.5*\cs) {\l};
+  \node[anchor=north east, rotate=35, font=\tiny] at (\gx+\i*\cs+0.6*\cs,-4*\cs-0.03) {\l};}
+\node[font=\scriptsize\bfseries, anchor=south west] at (\gx-0.75,0.02) {(b) attack group};
+\node[font=\tiny, black!60] at (\gx+2*\cs,-5.4*\cs) {predicted};
+\node[font=\tiny, black!60, rotate=90] at (-0.85,-1*\cs) {true};
+\end{tikzpicture}

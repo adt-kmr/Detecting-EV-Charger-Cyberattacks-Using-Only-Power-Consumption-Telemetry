@@ -1,0 +1,49 @@
+% Fig. 1(b): detection pipeline
+\begin{tikzpicture}[font=\scriptsize, >=Stealth,
+  chip/.style={draw, rounded corners=2.5pt, minimum height=0.44cm, minimum width=1.35cm, inner sep=1.5pt, line width=0.7pt, align=center},
+  stage/.style={draw, rounded corners=3pt, minimum height=0.5cm, inner sep=2.5pt, line width=0.7pt, align=center},
+  desc/.style={circle, draw=white, line width=0.6pt, minimum size=0.5cm, inner sep=0pt, text=white, font=\scriptsize\bfseries},
+  arr/.style={->, line width=0.9pt, black!60},
+]
+% ---- 1. channels
+\foreach \x/\t [count=\i] in {0.85/{$V_{\text{shunt}}$}, 2.55/{$V_{\text{bus}}$}, 4.25/{$I$ (mA)}, 5.95/{$P$ (mW)}}
+  \node[chip, fill=cPower!20, draw=cPower!80!black] (c\i) at (\x,4.55) {\t};
+
+% ---- 2. backward window with a sketched trace
+\node[stage, fill=cNet!10, draw=cNet!80!black, minimum width=6.8cm, minimum height=0.66cm] (win) at (3.4,3.65) {};
+\fill[cHost!40, rounded corners=1pt] (1.35,3.4) rectangle (2.55,3.9);
+\draw[cNet!90!black, line width=0.8pt] plot[smooth, tension=0.55] coordinates
+  {(0.2,3.55) (0.45,3.75) (0.7,3.5) (0.95,3.8) (1.2,3.58) (1.45,3.82) (1.7,3.47) (1.95,3.78) (2.2,3.6) (2.55,3.75)};
+\fill[cDoS] (2.55,3.75) circle (1.4pt);
+\node[anchor=west, align=left] at (2.75,3.65) {backward window of the last\\ $W{=}20$ samples ($\approx$20\,s) only};
+\foreach \i in {1,...,4} \draw[arr] (c\i.south) -- (c\i.south |- win.north);
+
+% ---- 3. descriptors
+\foreach \s/\c [count=\i] in {$\Delta$/cDoS, $\mu$/cHost, $\sigma$/cRecon, $\gamma$/cBenign, $c$/cNet}
+  \node[desc, fill=\c] (d\i) at (-0.15+0.6*\i,2.7) {\s};
+\node[anchor=west, align=left] at (3.25,2.7) {jump, level, jitter, asymmetry, crest\\ $\times$\,4 channels + raw values = 24};
+\draw[arr] (win.south -| d3) -- (d3.north);
+
+% ---- 4. anomaly prior
+\node[stage, fill=black!6, draw=black!55, minimum width=6.8cm] (iso) at (3.4,1.85)
+  {+ Isolation Forest anomaly score (fitted on training rows only) $\Rightarrow$ \textbf{25 features}};
+\draw[arr] (d3.south) -- (iso.north -| d3.south);
+
+% ---- 5. two heads
+\node[stage, fill=cOurs!14, draw=cOurs!85!black, minimum width=3.25cm, minimum height=0.8cm] (bin) at (1.62,0.85)
+  {\textbf{Detect}: soft vote of\\ XGBoost $\cdot$ LightGBM $\cdot$ RF};
+\node[stage, fill=cRecon!14, draw=cRecon!85!black, minimum width=3.25cm, minimum height=0.8cm] (mul) at (5.18,0.85)
+  {\textbf{Attribute}: multiclass\\ XGBoost, 4 groups};
+\draw[arr] (iso.south -| bin.north) -- (bin.north);
+\draw[arr] (iso.south -| mul.north) -- (mul.north);
+
+% ---- 6. outputs
+\node[stage, fill=cDoS!15, draw=cDoS!85!black, minimum width=3.25cm] (alarm) at (1.62,-0.15) {alarm if $P(\text{attack})\ge 0.5$};
+\node[stage, fill=white, draw=cRecon!85!black, minimum width=3.25cm] (grp) at (5.18,-0.15)
+  {\textcolor{cDoS}{\textbf{DoS}}\,$\cdot$\,\textcolor{cHost!90!black}{\textbf{host}}\,$\cdot$\,\textcolor{cRecon}{\textbf{recon}}\,$\cdot$\,\textcolor{cBenign!85!black}{\textbf{none}}};
+\draw[arr] (bin) -- (alarm);
+\draw[arr] (mul) -- (grp);
+\node[stage, fill=cHost!22, draw=cHost!85!black, minimum width=6.8cm] (shap) at (3.4,-1.05) {per-alarm \textbf{TreeSHAP}: which electrical change raised the alarm};
+\draw[arr] (alarm.south) -- (alarm.south |- shap.north);
+\draw[arr] (grp.south) -- (grp.south |- shap.north);
+\end{tikzpicture}
