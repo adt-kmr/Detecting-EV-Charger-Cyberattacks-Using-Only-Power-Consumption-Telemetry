@@ -1,0 +1,290 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{iftex}
+\ifXeTeX % only for XeLaTeX builds; Overleaf's default pdfLaTeX uses IEEE Times directly
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+    ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\fi
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+\newcommand{\BA}{\mathrm{BA}}
+
+\begin{document}
+
+\title{Power-Only Intrusion Detection for EV Chargers:\\ Transient Signatures and Leakage-Aware Evaluation}
+
+\author{
+\IEEEauthorblockN{Aditya Kumar}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering}\\
+\textit{Thapar Institute of Engineering and Technology}\\
+Patiala, India\\
+akumar8\_be24@thapar.edu}
+\and
+\IEEEauthorblockN{Amit Kumar}
+\IEEEauthorblockA{\textit{Department of Electrical and Instrumentation Engineering}\\
+\textit{Thapar Institute of Engineering and Technology}\\
+Patiala, India\\
+amit.kumar2@thapar.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Electric Vehicle Supply Equipment (EVSE) is networked, unattended and resource-constrained, which makes packet- and log-based intrusion detection hard to deploy and easy to tamper with. We study whether attacks on an EV charger can be detected from its supply-side power telemetry alone: four channels (shunt voltage, bus voltage, current, power) sampled at about 1\,Hz. On the public CICEVSE2024 power dataset (115{,}298 samples, seven attack/benign conditions), we build 20-sample backward-looking transient descriptors, add an unsupervised Isolation Forest score, and train a soft-voting ensemble of XGBoost, LightGBM and Random Forest. We show that evaluation design dominates the reported numbers: a random row split yields a leakage-inflated 99.95\% accuracy, a strict chronological split yields 65.6\% attack recall under distribution shift (62.5\% on an attack type never seen in training), and a leakage-aware 1-minute block split yields a balanced accuracy of 0.952 [95\% CI 0.937, 0.967] and an attack F1 of 0.990. Ablations attribute the gain to the temporal descriptors (+14.9 balanced-accuracy points); the anomaly score and ensembling add no measurable benefit. Against EVDetect (Scientific Reports, 2026), reproduced on the identical file to within $\pm$0.002, our pipeline improves macro-F1 in all eight settings by 7.7--18.4 points with non-overlapping confidence intervals. Code, splits and a live demonstrator are released.
+\end{abstract}
+
+\begin{IEEEkeywords}
+EV charging security, intrusion detection, power side channel, data leakage, gradient boosting, explainability
+\end{IEEEkeywords}
+
+\section{Introduction}
+Public EV chargers are embedded computers that speak the Open Charge Point Protocol (OCPP) to operator back-ends and sit between customers, payment systems and the distribution grid. Documented threats include denial of service (DoS), reconnaissance, firmware backdoors and cryptojacking, with consequences ranging from failed sessions and billing fraud to coordinated load manipulation~\cite{acharya2020cybersecurity,johnson2022review,garofalaki2022ocpp}. Conventional intrusion detection inspects packets or host logs; on deployed EVSE these are often encrypted, vendor-locked or unavailable, and a privileged attacker can suppress them.
+
+Every computation draws current. A wattmeter on the charger's supply therefore observes attacks from outside the compromised software stack, as shown for embedded medical devices~\cite{clark2013wattsupdoc} and industrial controllers~\cite{vanaubel2017sidechannel}. We ask: \emph{can attacks on a real EV charger be detected and categorised from four supply-side power channels alone, and how much of the reported accuracy survives leakage-aware evaluation?}
+
+The second half of the question matters because power telemetry is a densely autocorrelated time series. Rolling-window features computed on such data, combined with a random train/test split, place near-duplicates of each test sample in the training set, a known pitfall in ML-based security~\cite{kaufman2012leakage,arp2022dos}. Our contributions are:
+\begin{itemize}
+\item A controlled comparison of three evaluation protocols on the same pipeline, quantifying leakage inflation (99.95\% vs.\ 0.952 balanced accuracy) and failure under distribution shift.
+\item A power-only detector built on 20-sample transient descriptors with a 1-minute block split and block-bootstrap confidence intervals, reaching 0.952 balanced accuracy and 0.815 macro-F1 over four attack groups.
+\item Honest ablations showing that the temporal descriptors carry the signal, while an Isolation Forest score and the ensemble add no measurable gain.
+\item An exact reproduction of, and comparison with, the peer-reviewed EVDetect framework~\cite{lazaridis2026evdetect} on the same data under both its protocol and ours.
+\end{itemize}
+
+\section{Related Work}
+\textbf{EV charging security.} Surveys catalogue OCPP weaknesses~\cite{garofalaki2022ocpp}, charger vulnerabilities and their grid impact~\cite{johnson2022review,acharya2020cybersecurity}, and intrusion- and anomaly-detection work on charging infrastructure~\cite{pawlik2025securing}. Most detectors consume network traffic or host events.
+
+\textbf{Power side channels for intrusion detection.} WattsUpDoc detects malware on embedded medical devices from AC power traces~\cite{clark2013wattsupdoc}, and side-channel monitoring has been used to detect behavioural changes of industrial controllers~\cite{vanaubel2017sidechannel}. The appeal is the same as ours: the monitor sits outside the device's software and cannot be silenced by it.
+
+\textbf{CICEVSE2024.} Buedi et al.~\cite{buedi2024cicevse} released power, network and host data from a lab charger; their machine-learning baselines target host events. On the power file, Al-Tarawneh et al.\ report 95.07\% (Random Forest) binary accuracy with weighted metrics and a random split~\cite{altarawneh2025ijacsa}; Joglekar et al.\ fuse power and host data in an 8-class setting with a simulated false-data-injection class~\cite{joglekar2026hybrid}; and EVDetect~\cite{lazaridis2026evdetect} evaluates tuned classifiers with bootstrap confidence intervals on a stratified random row split and publishes its splits. We use EVDetect as our benchmark because it is the only study on this file that can be reproduced exactly. Table~\ref{tab:lit} summarises the protocols.
+
+\begin{table}[t]
+\centering
+\caption{Prior results on the CICEVSE2024 power data. Metrics and splits differ, so reported numbers are not directly comparable.}
+\label{tab:lit}
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+Study & Task & Split & Reported result \\
+\midrule
+Buedi et al.~\cite{buedi2024cicevse} & host events only & -- & no power baseline \\
+Al-Tarawneh et al.~\cite{altarawneh2025ijacsa} & binary & random rows & 95.07\% acc.\ (weighted) \\
+Joglekar et al.~\cite{joglekar2026hybrid} & 8-class (+FDIA) & chrono.+strat. & 70.34\% acc. \\
+EVDetect~\cite{lazaridis2026evdetect} & binary / 5-class & random rows & 0.878 / 0.656 macro-F1 \\
+\textbf{Ours} & binary / 5-class & \textbf{1-min blocks} & \textbf{0.953 / 0.819 macro-F1} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Evaluation of temporal data.} Leakage~\cite{kaufman2012leakage} and data snooping~\cite{arp2022dos} are recurring flaws in security ML. For dependent data, blocked or forward-chaining validation~\cite{bergmeir2012cv,roberts2017blockcv} and the block bootstrap~\cite{kunsch1989jackknife} are the standard remedies; we apply both. Gradient-boosted trees remain strong on tabular data of this scale~\cite{grinsztajn2022tree}, motivating our model family.
+
+\section{Data and Problem Setting}
+CICEVSE2024 EVSE-B power data~\cite{buedi2024cicevse} were recorded from a Raspberry~Pi~4 based, OCPP-enabled charger by an I$^2$C wattmeter: 115{,}298 samples at about 1\,Hz from 24 to 30 December 2023. Each sample has four inputs, shunt voltage, bus voltage (V), current (mA) and power (mW), and labels for charger state, attack, attack group and a binary label. Timestamps have minute resolution (1{,}995 distinct minutes). There are no missing values. The 1{,}100 exact duplicate rows are genuine repeated readings and are kept so the time series stays intact.
+
+\begin{table}[t]
+\centering
+\caption{Class composition. ``Quiet'' attacks overlap the benign idle current range at the level of single readings.}
+\label{tab:data}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{llrrr}
+\toprule
+Attack & Group & Idle & Charging & Median mA \\
+\midrule
+none & benign & 7{,}416 & 6{,}947 & 520 \\
+syn-flood & DoS & 13{,}517 & 0 & 963 \\
+tcp-flood & DoS (quiet) & 21{,}367 & 0 & 468 \\
+vuln-scan & recon (quiet) & 26{,}246 & 0 & 468 \\
+syn-stealth & recon (quiet) & 7{,}072 & 0 & 469 \\
+Backdoor & host-attack & 6{,}965 & 14{,}172 & 626 \\
+cryptojacking & host-attack & 3{,}122 & 8{,}474 & 945 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:data} shows the three properties that make the task hard: (i)~heavy imbalance, with 87.5\% of samples attacks, so a constant ``attack'' predictor scores 87.5\% accuracy but 0.5 balanced accuracy; (ii)~three attack types whose median current (468\,mA) lies inside the benign idle range; and (iii)~confounding by charger state, since charging also raises current while DoS and recon only occur when idle. We address two tasks: binary detection (attack vs.\ benign) and four-way attack-group identification (DoS, host-attack, recon, none). Charger state and timestamps are never used as inputs.
+
+\section{Method}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_pipeline}
+\caption{Detection pipeline. Only the four supply-side power channels enter the model; the anomaly prior is fitted on training data only.}
+\label{fig:pipeline}
+\end{figure}
+Fig.~\ref{fig:pipeline} summarises the pipeline.
+
+\textbf{Transient descriptors.} After sorting by time, for each channel $x$ and window $W{=}20$ samples (about 20\,s, backward-looking only) we compute
+\begin{gather}
+\Delta x_t = x_t - x_{t-1},\qquad
+\mu_t = \tfrac{1}{W}\textstyle\sum_{i=0}^{W-1} x_{t-i},\\
+\sigma_t = \Big(\tfrac{1}{W-1}\textstyle\sum_{i=0}^{W-1}(x_{t-i}-\mu_t)^2\Big)^{1/2},\\
+\gamma_t = \operatorname{skew}(x_{t-W+1:t}),\qquad
+c_t = x_t/(\mu_t+\epsilon),
+\end{gather}
+capturing jumps, plateaus (e.g.\ mining), jitter (floods), asymmetric spikes and the crest of the current reading. With the raw values this gives 24 features; the first 19 samples, which lack a full window, are dropped (115{,}279 remain).
+
+\textbf{Anomaly prior.} An Isolation Forest~\cite{liu2008iforest} (100 trees, contamination 0.10) is fitted on the raw channels of the \emph{training} rows only, and its decision score is added as a 25th feature.
+
+\textbf{Classifiers.} Binary detection uses a soft-voting ensemble of XGBoost~\cite{chen2016xgboost} and LightGBM~\cite{ke2017lightgbm} (100 trees, depth 5, learning rate 0.05) and Random Forest~\cite{breiman2001rf} (100 trees, depth 8): $P(\text{attack})=\tfrac13(p_\text{xgb}+p_\text{lgb}+p_\text{rf})$, with an alarm when $P\ge 0.5$. Attack groups are predicted by a multiclass XGBoost (softmax). Hyperparameters are fixed, not tuned, to avoid selecting them on a leaky split. Explanations use exact TreeSHAP~\cite{lundberg2017shap,lundberg2020treeshap} on the XGBoost member. We use scikit-learn~\cite{pedregosa2011sklearn}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_splits}
+\caption{Three evaluation protocols applied to the same pipeline. (a)~A random row split places each test sample between training samples whose 20-s windows share 19 of its 20 values. (b)~Our 1-minute block split confines overlap to block edges and keeps every class in both sets. (c)~A chronological split removes overlap but its test window contains only host attacks.}
+\label{fig:splits}
+\end{figure*}
+
+\textbf{Evaluation protocols} (Fig.~\ref{fig:splits}). \emph{Random}: stratified 80/20 split of rows. \emph{Chronological}: first 80\% of the timeline for training, last 20\% for testing. \emph{Block (adopted)}: whole minutes assigned 80/20 at random (seed 42; 92{,}266 training and 23{,}013 test rows from 399 test minutes). Because samples within a minute are dependent, confidence intervals use a percentile \emph{block bootstrap}~\cite{kunsch1989jackknife} that resamples test minutes (1{,}000 replicates). We report balanced accuracy (mean per-class recall) and macro-F1 as primary metrics, since both are insensitive to the 87.5\% majority class.
+
+\section{Experiments}
+\subsection{Evaluation protocol drives the result}
+\begin{table}[t]
+\centering
+\caption{Same features and models under three protocols. BA = balanced accuracy.}
+\label{tab:protocols}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+& Random rows & Chronological & 1-min blocks \\
+\midrule
+Train/test overlap & severe & none & block edges \\
+Classes in test & all & host-attack only & all \\
+Binary BA & 0.998$^\dagger$ & 0.656$^\ddagger$ & \textbf{0.952} \\
+Attack F1 & 1.000$^\dagger$ & 0.792 & \textbf{0.990} \\
+4-group macro-F1 & -- & 0.154$^\S$ & \textbf{0.815} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize $^\dagger$accuracy 0.9995. $^\ddagger$equals attack recall (no benign test rows). $^\S$F1 of the only class present.}
+\end{table}
+
+Table~\ref{tab:protocols} contrasts the protocols. The random split's 0.9995 accuracy is an artefact of near-duplicate windows on both sides of the split. The chronological split is leakage-free but out-of-distribution: training spans 24--26 December, while the test window (26--30 December) contains only Backdoor (21{,}137 rows), an attack type never seen in training, and cryptojacking (1{,}919 rows), which was seen. The detector flags 62.5\% of the unseen Backdoor samples and 100\% of cryptojacking, but attack-group identification collapses (0.154 F1). The block split is the only protocol that measures every class without pervasive leakage, so we adopt it for all further results.
+
+\subsection{Detection and attribution results}
+Under the block split the ensemble reaches 0.983 accuracy, 0.952 balanced accuracy [0.937, 0.967], ROC-AUC 0.997 and attack precision/recall/F1 of 0.986/0.995/0.990. Benign recall is 0.908, i.e.\ a per-sample false-alarm rate of 9.2\% (291 of 3{,}174 benign seconds); since ROC-AUC is 0.997, an operator can trade this against recall by raising the threshold or alarming on persistence over several seconds. Fig.~\ref{fig:confusion} shows the confusion matrices.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_confusion}
+\caption{Row-normalised confusion matrices on 23{,}013 held-out samples (block split). Most errors are DoS predicted as recon.}
+\label{fig:confusion}
+\end{figure}
+
+For the four attack groups the multiclass model attains 0.810 accuracy, 0.814 balanced accuracy and 0.815 macro-F1 (Table~\ref{tab:multi}). Host attacks are separated well (F1 0.943): backdoors and miners impose sustained CPU load. The weakest class is DoS (recall 0.504): 46\% of DoS samples are predicted as recon, because the quiet tcp-flood and the scans share the same $\approx$468\,mA, low-jitter profile. Without network context, the power channel alone cannot fully separate them.
+
+\begin{table}[t]
+\centering
+\caption{Attack-group identification (block split).}
+\label{tab:multi}
+\begin{tabular}{lcccr}
+\toprule
+Group & Precision & Recall & F1 & Support \\
+\midrule
+DoS & 0.785 & 0.504 & 0.614 & 6{,}085 \\
+host-attack & 0.935 & 0.952 & 0.943 & 6{,}720 \\
+none (benign) & 0.959 & 0.906 & 0.931 & 3{,}174 \\
+recon & 0.680 & 0.896 & 0.773 & 7{,}034 \\
+\midrule
+Macro & 0.840 & 0.814 & \textbf{0.815} & 23{,}013 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation}
+\begin{table}[t]
+\centering
+\caption{Ablation on the block split. BA with 95\% block-bootstrap CI; FAR = false-alarm rate on benign samples.}
+\label{tab:ablation}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Configuration & BA [95\% CI] & Benign F1 & FAR \\
+\midrule
+Full pipeline (25 features, ensemble) & 0.952 [0.937, 0.967] & 0.937 & 0.092 \\
+\quad w/o Isolation Forest score & 0.952 [0.938, 0.967] & 0.938 & 0.091 \\
+\quad w/o transient descriptors & 0.803 [0.769, 0.838] & 0.725 & 0.380 \\
+\quad raw signals only & 0.803 [0.768, 0.837] & 0.724 & 0.380 \\
+XGBoost alone (25 features) & 0.956 [0.942, 0.970] & 0.940 & 0.083 \\
+LightGBM alone & 0.956 [0.942, 0.970] & 0.939 & 0.083 \\
+Random Forest alone & 0.929 [0.913, 0.945] & 0.914 & 0.139 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:ablation} isolates each component. Removing the transient descriptors costs 14.9 points of balanced accuracy and quadruples the false-alarm rate (9.2\%$\to$38.0\%): single readings cannot separate quiet attacks from benign idle behaviour. Removing the Isolation Forest score changes nothing measurable; its information is evidently already contained in the rolling statistics, even though SHAP ranks it highly (Sec.~\ref{sec:shap}), a reminder that attribution measures use, not necessity. Likewise, the ensemble does not beat its best member: XGBoost and LightGBM alone score 0.956, within the ensemble's interval, while Random Forest is weaker. We keep the ensemble for robustness but do not claim an accuracy gain from it.
+
+\subsection{Benchmark against EVDetect}
+EVDetect~\cite{lazaridis2026evdetect} trains tuned Random Forest, XGBoost and stacking models on the four raw signals of the same file, using a stratified random row split (seed 42). We re-implemented its protocol exactly, reproducing its test set row for row, and re-trained its tuned models with the published hyperparameters. Our re-run matches its published accuracy and macro-F1 to within $\pm$0.002 in all four scenarios (binary and 5-class, i.e.\ Benign/DoS/Recon/Backdoor/Cryptojacking, each on all data and on charging-state data). We then evaluate (A)~under EVDetect's protocol with a row bootstrap, as it reports, and (B)~under our block split with a block bootstrap. An ablation that runs our classifiers on the raw signals isolates the effect of the features. Table~\ref{tab:bench} lists every setting.
+
+\begin{table}[t]
+\centering
+\caption{Benchmark on the identical file: macro-F1 [95\% CI]. Best EVDetect = better of its tuned RF and XGBoost; $\Delta$ in points. Protocol~A: EVDetect's random row split; Protocol~B: our 1-minute block split.}
+\label{tab:bench}
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccr}
+\toprule
+& Scenario & Best EVDetect & Ours (raw) & Ours (full) & $\Delta$ \\
+\midrule
+\multirow{4}{*}{A}
+& Binary, all & 0.878 [.872,.885] & 0.837 & \textbf{0.960} [.956,.963] & +8.2 \\
+& Binary, charging & 0.811 [.799,.823] & 0.799 & \textbf{0.967} [.962,.973] & +15.6 \\
+& 5-class, all & 0.656 [.650,.662] & 0.631 & \textbf{0.840} [.836,.844] & +18.4 \\
+& 5-class, charging & 0.844 [.834,.854] & 0.838 & \textbf{0.979} [.976,.983] & +13.5 \\
+\midrule
+\multirow{4}{*}{B}
+& Binary, all & 0.876 [.851,.893] & 0.852 & \textbf{0.953} [.936,.968] & +7.7 \\
+& Binary, charging & 0.802 [.760,.826] & 0.791 & \textbf{0.939} [.897,.970] & +13.7 \\
+& 5-class, all & 0.652 [.632,.672] & 0.624 & \textbf{0.819} [.797,.840] & +16.7 \\
+& 5-class, charging & 0.837 [.810,.854] & 0.832 & \textbf{0.954} [.927,.975] & +11.7 \\
+\bottomrule
+\end{tabular}}\\[3pt]
+\parbox{\columnwidth}{\footnotesize Reproduction check, EVDetect XGBoost (published\,/\,re-run): binary-all acc.\ .9475/.9479, macro-F1 .8774/.8777; 5-class-all acc.\ .6441/.6454, macro-F1 .6551/.6563.}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_benchmark}
+\caption{Macro-F1 with 95\% bootstrap intervals against EVDetect's best tuned model on the identical file. Our full pipeline wins all eight settings; our classifiers on raw signals match EVDetect, so the gain comes from the temporal descriptors, not the classifier.}
+\label{fig:benchmark}
+\end{figure*}
+
+Fig.~\ref{fig:benchmark} shows that our pipeline improves macro-F1 in all eight settings with non-overlapping intervals: under the leakage-aware protocol, from 0.876 to 0.953 (binary, all data) and from 0.652 to 0.819 (5-class, all data); under EVDetect's own protocol, from 0.878 to 0.960 and from 0.656 to 0.840. The gains (7.7--18.4 points) shrink by at most 2.8 points when moving to the block split, so they are not an artefact of rolling windows leaking across a random split. Reported figures elsewhere in the literature (e.g.\ 95.07\% binary accuracy~\cite{altarawneh2025ijacsa}) use accuracy or weighted averages, which are dominated by the 87.5\% attack class, and random splits, and are therefore not comparable with macro-averaged, leakage-aware scores.
+
+\subsection{Explainability and cost}
+\label{sec:shap}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_shap}
+\caption{Global feature importance: mean $|$TreeSHAP$|$ of the XGBoost member over 2{,}000 held-out samples.}
+\label{fig:shap}
+\end{figure}
+
+Fig.~\ref{fig:shap} ranks the rolling mean of bus voltage first (1.42 log-odds): sustained load slightly sags the regulated 5.2\,V supply, and the 20-sample mean tracks this sag far more stably than single readings. Shunt-voltage and current means and spreads follow. Per-sample TreeSHAP attributions are produced for every alarm, which lets an operator see which electrical change triggered it. Training from scratch takes about 12.5\,s on a laptop CPU, and scoring one sample through the full ensemble takes about 110\,ms, roughly 9$\times$ faster than the 1\,Hz sensor rate.
+
+\section{Discussion and Limitations}
+\textbf{Generalisation across sessions.} The chronological result (62.5\% recall on never-seen Backdoor samples, 0.154 group F1) shows that the detector recognises \emph{known} behaviour well but transfers only partially to new attack types recorded in different sessions. Block splitting is leakage-\emph{reduced}, not leakage-free: neighbouring minutes of one attack session can fall on both sides. Session-level hold-out, purged splits and multi-device data are needed to measure deployment performance.
+
+\textbf{Physical limits.} DoS and reconnaissance that do not load the CPU are electrically similar; combining power with even coarse network counters is a natural extension. A low-and-slow attacker could keep power within benign variation; adversarial robustness was not evaluated.
+
+\textbf{External validity.} All data come from one Raspberry~Pi-based charger in a lab. Power profiles depend on hardware and firmware, so models must be recalibrated per device family, and benign drift (firmware updates, ageing, temperature) calls for monitoring and periodic retraining.
+
+\section{Conclusion}
+Supply-side power telemetry alone is a strong intrusion signal for EV chargers when evaluated honestly: 0.952 balanced accuracy and 0.990 attack F1 under a leakage-aware block split, with gains over the peer-reviewed EVDetect framework of 7.7--18.4 macro-F1 points on identical data. The decisive ingredient is short-horizon transient structure, not model complexity, and the evaluation protocol changes the headline number more than any modelling choice: the same pipeline scores 99.95\%, 95.2\% or 65.6\% depending on how time is split. We release code, the exact splits, the benchmark harness and a live, explainable demonstrator to support reproducible work on power-based EVSE intrusion detection.
+
+\section*{Reproducibility}
+Code, figures and the benchmark harness are available at \url{https://github.com/adt-kmr/Detecting-EV-Charger-Cyberattacks-Using-Only-Power-Consumption-Telemetry}. All splits use seed 42; the dataset is available from the Canadian Institute for Cybersecurity.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
